@@ -63,74 +63,7 @@
  $('cr-staff').onclick=()=>{const pin=prompt('Enter staff code');if(pin==='9869'){say('Staff access granted (local demo only).');const p=rig.object3D.position;p.set(-8,0,-8); }else say('Access denied.');};
  $('cr-help').onclick=()=>{lessonIndex=0;showLesson();tutorial.style.display='block';};
 
- // ---- First-time Gorilla-style movement tutorial (keeps original locomotion untouched) ----
- const tutorialStyle=document.createElement('style');
- tutorialStyle.textContent=`
- #cr-tutorial{position:fixed;z-index:10002;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,88vw);background:#101b16f2;color:#fff;border:2px solid #b9d5a0;border-radius:18px;padding:20px;box-shadow:0 8px 35px #000b;font:16px Arial;text-align:center}
- #cr-tutorial h2{margin:0 0 10px;color:#d6ffb9;font-size:24px}
- #cr-tutorial p{line-height:1.45;margin:10px 0 16px}
- #cr-tutorial button{background:#386b45;color:white;border:2px solid #c4e3a9;border-radius:12px;padding:12px 18px;margin:4px;font-weight:bold;font-size:15px}
- #cr-tutorial small{color:#c5d4c1}
- `;
- document.head.appendChild(tutorialStyle);
- const tutorial=document.createElement('div');
- tutorial.id='cr-tutorial';
- tutorial.innerHTML='<h2>🐒 Welcome to CHIMPS RUNNERS!</h2><p id="cr-tutorial-copy">Learn how to move before heading into the forest. You can use your Quest controllers or the mobile buttons.</p><small id="cr-tutorial-step">MOVEMENT SCHOOL • 1 / 5</small><div style="margin-top:15px"><button id="cr-tutorial-next">LET\'S GO</button><button id="cr-tutorial-skip">SKIP</button></div>';
- document.body.appendChild(tutorial);
- const lesson=[
-  ['Welcome to movement school','This is your training area. Follow the signs and learn the basics. Press NEXT when you are ready.'],
-  ['Arm-push movement','In VR, reach down and place your controller hands against the floor. Push your hands backward to move forward. Release to glide.'],
-  ['Push off walls','Move to the wall and push away from it with your controller hand. You can use walls, the ground, and tree trunks to move.'],
-  ['Jump and climb','Press A on the right controller or X on the left controller to jump. Reach toward a tree trunk and pull with your arms to climb.'],
-  ['You are ready!','That is the basics. Explore the forest, visit the cosmetic shop, and try the game modes. Have fun!']
- ];
- let lessonIndex=0;
- function showLesson(){
-  $('cr-tutorial-copy').textContent=lesson[lessonIndex][1];
-  $('cr-tutorial-step').textContent='MOVEMENT SCHOOL • '+(lessonIndex+1)+' / '+lesson.length;
-  $('cr-tutorial-next').textContent=lessonIndex===0?'START LESSON':lessonIndex===lesson.length-1?'ENTER FOREST':'NEXT';
- }
- function finishTutorial(){
-  tutorial.style.display='none';
-  localStorage.setItem('cr_tutorial_done_v2','1');
-  setMode('FOREST');
-  say('Tutorial complete! Welcome to the forest.');
- }
- $('cr-tutorial-next').onclick=()=>{
-  if(lessonIndex<lesson.length-1){lessonIndex++;showLesson();}
-  else finishTutorial();
- };
- $('cr-tutorial-skip').onclick=()=>{
-  tutorial.style.display='none';localStorage.setItem('cr_tutorial_done','1');
-  say('Tutorial skipped. You can open How to Play from the menu.');
- };
- // Visible training props are placed in the existing spawn clearing.
- const trainingSign=(value,x,y,z,color='#fff')=>{
-  const e=document.createElement('a-text');e.setAttribute('value',value);e.setAttribute('position',x+' '+y+' '+z);
-  e.setAttribute('align','center');e.setAttribute('color',color);e.setAttribute('width','5');scene.appendChild(e);
- };
- const trainingPad=(x,z,color,label)=>{
-  const pad=document.createElement('a-cylinder');pad.setAttribute('position',x+' .12 '+z);
-  pad.setAttribute('radius','1.15');pad.setAttribute('height','.2');pad.setAttribute('color',color);
-  pad.setAttribute('material','emissive:'+color+';emissiveIntensity:.35');scene.appendChild(pad);
-  trainingSign(label,x,1.8,z,color);
- };
- trainingSign('MOVEMENT SCHOOL',0,3,-3,'#d6ffb9');
- trainingSign('1 • PUSH OFF THE FLOOR',-4,2.5,-5,'#ffe6a1');
- trainingPad(-4,-5,'#39b9ff','PUSH');
- trainingSign('2 • PUSH OFF THE WALL',4,2.5,-5,'#ffe6a1');
- const practiceWall=document.createElement('a-box');
- practiceWall.setAttribute('position','4 2 -8');practiceWall.setAttribute('width','5');
- practiceWall.setAttribute('height','4');practiceWall.setAttribute('depth','.5');
- practiceWall.setAttribute('color','#52745b');scene.appendChild(practiceWall);
- if(window.ForestCollider) window.ForestCollider.plats.push({x1:1.5,x2:6.5,z1:-8.25,z2:-7.75,t:4,b:0});
- trainingSign('3 • JUMP + CLIMB',0,3,3,'#ffe6a1');
- trainingPad(0,5,'#d79bff','JUMP');
- trainingSign('A / X = JUMP',0,2.2,6,'#fff');
- if(localStorage.getItem('cr_tutorial_done_v2')!=='1'){
-  rig.object3D.position.set(0,0,0);
-  showLesson();
- } else tutorial.style.display='none';
+ // Tutorial removed at the user's request.
  save();
  // Touch/keyboard movement helper; original arm-push VR physics remains in its own file.
  const forward=$('forward');let moving=false;
