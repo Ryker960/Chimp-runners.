@@ -18,7 +18,7 @@
  <h2>🐒 CHIMPS RUNNERS</h2><p id="cr-status">Mode: LOBBY</p><p id="cr-coins">Coins: 0</p>
  <div class="row"><button data-mode="LOBBY">Lobby</button><button data-mode="FOREST">Forest</button><button data-mode="ONLYUP">Only Up</button><button data-mode="HORROR">Horror Only Up</button><button data-mode="MONSTER">Monster Mode</button></div>
  <hr><b>🛍️ COSMETIC SHOP</b><div id="cr-shop" class="row"></div>
- <hr><b>🧭 QUICK ACTIONS</b><div class="row"><button id="cr-checkpoint">Set checkpoint</button><button id="cr-staff">Staff door</button><button id="cr-help">How to play</button></div>
+ <hr><b>🌐 ONLINE PLAY (BETA)</b><div class="row"><button id="cr-host">Create room</button><button id="cr-join">Join room</button></div><p id="cr-room-status">Offline</p><hr><b>🧭 QUICK ACTIONS</b><div class="row"><button id="cr-checkpoint">Set checkpoint</button><button id="cr-staff">Staff door</button><button id="cr-help">How to play</button></div>
  <p style="font-size:11px;color:#b7c9b3">VR: use your Quest controllers to push off surfaces. Mobile: hold MOVE and tap JUMP.</p>
  `;document.body.appendChild(panel);
  const toast=document.createElement('div');toast.id='cr-toast';document.body.appendChild(toast);
@@ -105,3 +105,16 @@
  add('a-text','14 3 11',{value:'MONSTER ARENA',align:'center',color:'#ffaaaa',width:6});
  console.info('CHIMPS RUNNERS gameplay systems ready.');
 })();
+ // Optional PeerJS multiplayer: direct peer connections, no PlayFab or Cloudflare.
+ // The host shares a short room code; this public signaling broker is best-effort, not a secure authority.
+ let peer=null, hostPeer=null, peers=[], isHost=false, roomCode='';
+ function netStatus(s){const el=$('cr-room-status');if(el)el.textContent=s;}
+ function loadPeer(){return new Promise((resolve,reject)=>{if(window.Peer)return resolve();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}
+ function broadcast(data){peers=peers.filter(c=>c&&c.open);peers.forEach(c=>c.send(data));}
+ function acceptConn(conn){peers.push(conn);conn.on('data',d=>{if(d&&d.type==='pose'&&d.id){let e=document.querySelector('[data-net-player="'+d.id+'"]');if(!e){e=document.createElement('a-sphere');e.dataset.netPlayer=d.id;e.setAttribute('radius','.35');e.setAttribute('color','#f2d0a0');scene.appendChild(e);}e.setAttribute('position',d.pos.join(' '));}if(d&&d.type==='mode'&&isHost===false)setMode(d.mode);});conn.on('close',()=>{const i=peers.indexOf(conn);if(i>=0)peers.splice(i,1);});}
+ $('cr-host').onclick=async()=>{try{await loadPeer();peer=new Peer();peer.on('open',id=>{isHost=true;roomCode=id.slice(-6).toUpperCase();hostPeer=id;netStatus('Room code: '+roomCode+' — share with friends');});peer.on('connection',acceptConn);peer.on('error',e=>netStatus('Connection error: '+e.type));}catch(e){netStatus('Online connection unavailable.');}};
+ $('cr-join').onclick=async()=>{const code=prompt('Enter the host room code');if(!code)return;try{await loadPeer();peer=new Peer();peer.on('open',id=>{const target=prompt('Enter host Peer ID (room creator can copy their full ID from the room status)');if(!target)return;const conn=peer.connect(target);conn.on('open',()=>{isHost=false;peers=[conn];acceptConn(conn);netStatus('Connected to host!');});conn.on('error',()=>netStatus('Could not connect. Check the host ID.'));});peer.on('error',e=>netStatus('Connection error: '+e.type));}catch(e){netStatus('Online connection unavailable.');}};
+ // Send local avatar position to connected peers at a modest rate.
+ let netTimer=0;const oldFrame=frame;
+ // The main animation loop sends state without changing the locomotion physics.
+ const netLoop=()=>{if(!peer||!peer.open){requestAnimationFrame(netLoop);return;}if(performance.now()-netTimer>80){netTimer=performance.now();const p=rig.object3D.position;broadcast({type:'pose',id:peer.id,pos:[p.x,p.y,p.z]});if(isHost)broadcast({type:'mode',mode:state.mode});}requestAnimationFrame(netLoop);};netLoop();
