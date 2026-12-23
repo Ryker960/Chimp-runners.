@@ -24,7 +24,7 @@
  const toast=document.createElement('div');toast.id='cr-toast';document.body.appendChild(toast);
  const overlay=document.createElement('div');overlay.id='cr-overlay';overlay.innerHTML='<h1 id="cr-over-title">CAUGHT!</h1><p id="cr-over-msg">The monster got you.</p><button id="cr-respawn">RESPAWN</button>';document.body.appendChild(overlay);
  function say(s){toast.textContent=s;toast.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>toast.style.display='none',2400);}
- function save(){localStorage.setItem('cr_coins',state.coins);localStorage.setItem('cr_owned',JSON.stringify(state.owned));localStorage.setItem('cr_equipped',state.equipped);$('cr-coins').textContent='Coins: '+state.coins;}
+ function applyCosmetic(){document.querySelectorAll('#player [tracked-controls] a-sphere').forEach(h=>h.setAttribute('color',colors[state.equipped]||'#9a6035'));}\n function save(){localStorage.setItem('cr_coins',state.coins);localStorage.setItem('cr_owned',JSON.stringify(state.owned));localStorage.setItem('cr_equipped',state.equipped);$('cr-coins').textContent='Coins: '+state.coins;applyCosmetic();}
  function addCoins(n){state.coins+=n;save();say('+'+n+' coins!');}
  function setMode(mode){
   state.mode=mode;state.eliminated=false;overlay.style.display='none';$('cr-status').textContent='Mode: '+mode;
