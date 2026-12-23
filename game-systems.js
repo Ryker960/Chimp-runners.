@@ -61,7 +61,7 @@
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode);});
  $('cr-checkpoint').onclick=()=>{const p=rig.object3D.position;state.checkpoint={x:p.x,y:p.y,z:p.z};say('Checkpoint saved!');};
  $('cr-staff').onclick=()=>{const pin=prompt('Enter staff code');if(pin==='9869'){say('Staff access granted (local demo only).');const p=rig.object3D.position;p.set(-8,0,-8); }else say('Access denied.');};
- $('cr-help').onclick=()=>say('Push off the ground and walls with your hands. Reach the glowing mode pads or use the menu.');
+ $('cr-help').onclick=()=>{lessonIndex=0;showLesson();tutorial.style.display='block';};
 
  // ---- First-time Gorilla-style movement tutorial (keeps original locomotion untouched) ----
  const tutorialStyle=document.createElement('style');
@@ -92,7 +92,7 @@
  }
  function finishTutorial(){
   tutorial.style.display='none';
-  localStorage.setItem('cr_tutorial_done','1');
+  localStorage.setItem('cr_tutorial_done_v2','1');
   setMode('FOREST');
   say('Tutorial complete! Welcome to the forest.');
  }
@@ -127,7 +127,7 @@
  trainingSign('3 • JUMP + CLIMB',0,3,3,'#ffe6a1');
  trainingPad(0,5,'#d79bff','JUMP');
  trainingSign('A / X = JUMP',0,2.2,6,'#fff');
- if(localStorage.getItem('cr_tutorial_done')!=='1'){
+ if(localStorage.getItem('cr_tutorial_done_v2')!=='1'){
   rig.object3D.position.set(0,0,0);
   showLesson();
  } else tutorial.style.display='none';
