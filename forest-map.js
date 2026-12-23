@@ -153,6 +153,31 @@
   text('CANYON →',18,2,-8,'#ffe0a8',3);
   text('← MOUNTAIN',-13,2,-9,'#e3e9e4',3);
   text('CAVE →',-32,2,3,'#a9efff',3);
+  // Gorilla-style boundary walls with wide, low-friction wall caps.
+  // The caps are registered in the locomotion system's existing slippery format.
+  const wall=(x,z,w,d,h=5.2,color='#59635a')=>{
+    const y=h/2;
+    box(x,y,z,w,h,d,color,true);
+    // A contrasting smooth cap marks the top surface.
+    box(x,h+.09,z,w+.12,.18,d+.12,'#a9b5a8',false,{roughness:.08,metalness:.15});
+    slippery.push({x1:x-w/2-.12,x2:x+w/2+.12,z1:z-d/2-.12,z2:z+d/2+.12,y:h+.18});
+  };
+  // Tall outer walls enclose the forest and make the map feel like a Gorilla Tag arena.
+  wall(0,-53,106,1.2,5.2,'#56645a');
+  wall(0,53,106,1.2,5.2,'#56645a');
+  wall(-53,0,1.2,106,5.2,'#56645a');
+  wall(53,0,1.2,106,5.2,'#56645a');
+  // Climbable inner wall sections and raised wall tops for movement practice.
+  wall(-20,5,1.1,24,4.2,'#765b48');
+  wall(8,-18,25,1.1,4.2,'#765b48');
+  wall(18,28,1.1,18,4.2,'#765b48');
+  wall(-34,24,18,1.1,4.2,'#765b48');
+  climbs.push(
+    {x:-20,z:5,r:1.1,h:4.2},
+    {x:8,z:-18,r:1.1,h:4.2},
+    {x:18,z:28,r:1.1,h:4.2},
+    {x:-34,z:24,r:1.1,h:4.2}
+  );
   // Keep within the unchanged locomotion system's expected bounds.
   window.ForestCollider = { plats, climbs, slippery, hillY(x,z){ return 0; } };
   console.info('CHIMPS RUNNERS map v2 loaded:',plats.length,'platforms,',climbs.length,'climb surfaces');
