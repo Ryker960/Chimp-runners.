@@ -1,0 +1,107 @@
+/* CHIMPS RUNNERS gameplay systems. This file does not modify gorilla-locomotion.js. */
+(function(){
+ const scene=document.querySelector('a-scene'); if(!scene) return;
+ const rig=document.getElementById('player'), camera=document.getElementById('camera');
+ const $=id=>document.getElementById(id);
+ const state={mode:'LOBBY',coins:Number(localStorage.getItem('cr_coins')||0),owned:JSON.parse(localStorage.getItem('cr_owned')||'["Classic Brown"]'),equipped:localStorage.getItem('cr_equipped')||'Classic Brown',checkpoint:{x:0,y:0,z:0},monster:null,monsterActive:false,monsterClock:0,eliminated:false};
+ const colors={'Classic Brown':'#9a6035','Arctic White':'#e9f1f4','Neon Pink':'#ff4fa3','Cyber Blue':'#268bff','Gold':'#e8b92e','Midnight Black':'#22252d','Crimson':'#c52c3b','Emerald':'#22a66a'};
+ const style=document.createElement('style');style.textContent=`
+ #cr-panel{position:fixed;z-index:9999;top:10px;right:10px;width:min(310px,46vw);max-height:90vh;overflow:auto;background:#101820eF;color:#fff;border:2px solid #8dbb77;border-radius:16px;padding:12px;font: bold 14px Arial;box-shadow:0 5px 25px #0009}
+ #cr-panel h2{font-size:18px;margin:3px 0 8px;color:#d6ffb9}#cr-panel p{margin:5px 0;font-weight:normal}
+ #cr-panel button{background:#284c36;color:white;border:1px solid #b7d69d;border-radius:10px;padding:9px;margin:3px;font-weight:bold}
+ #cr-panel button:active{transform:scale(.97)}#cr-panel .row{display:flex;flex-wrap:wrap}
+ #cr-toast{position:fixed;z-index:10000;left:50%;bottom:85px;transform:translateX(-50%);background:#111e;color:#fff;padding:12px 18px;border-radius:12px;display:none;text-align:center}
+ #cr-overlay{position:fixed;z-index:10001;inset:0;background:#08090af2;color:white;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:bold 22px Arial}
+ #cr-overlay button{padding:14px 24px;border-radius:12px;background:#8e2936;color:white;border:0;font-size:18px}
+ `;document.head.appendChild(style);
+ const panel=document.createElement('div');panel.id='cr-panel';panel.innerHTML=`
+ <h2>🐒 CHIMPS RUNNERS</h2><p id="cr-status">Mode: LOBBY</p><p id="cr-coins">Coins: 0</p>
+ <div class="row"><button data-mode="LOBBY">Lobby</button><button data-mode="FOREST">Forest</button><button data-mode="ONLYUP">Only Up</button><button data-mode="HORROR">Horror Only Up</button><button data-mode="MONSTER">Monster Mode</button></div>
+ <hr><b>🛍️ COSMETIC SHOP</b><div id="cr-shop" class="row"></div>
+ <hr><b>🧭 QUICK ACTIONS</b><div class="row"><button id="cr-checkpoint">Set checkpoint</button><button id="cr-staff">Staff door</button><button id="cr-help">How to play</button></div>
+ <p style="font-size:11px;color:#b7c9b3">VR: use your Quest controllers to push off surfaces. Mobile: hold MOVE and tap JUMP.</p>
+ `;document.body.appendChild(panel);
+ const toast=document.createElement('div');toast.id='cr-toast';document.body.appendChild(toast);
+ const overlay=document.createElement('div');overlay.id='cr-overlay';overlay.innerHTML='<h1 id="cr-over-title">CAUGHT!</h1><p id="cr-over-msg">The monster got you.</p><button id="cr-respawn">RESPAWN</button>';document.body.appendChild(overlay);
+ function say(s){toast.textContent=s;toast.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>toast.style.display='none',2400);}
+ function save(){localStorage.setItem('cr_coins',state.coins);localStorage.setItem('cr_owned',JSON.stringify(state.owned));localStorage.setItem('cr_equipped',state.equipped);$('cr-coins').textContent='Coins: '+state.coins;}
+ function addCoins(n){state.coins+=n;save();say('+'+n+' coins!');}
+ function setMode(mode){
+  state.mode=mode;state.eliminated=false;overlay.style.display='none';$('cr-status').textContent='Mode: '+mode;
+  if(state.monster) {scene.object3D.remove(state.monster);state.monster=null;} state.monsterActive=false;
+  const p=rig.object3D.position;
+  if(mode==='LOBBY'||mode==='FOREST'){p.set(0,0,0);say(mode==='LOBBY'?'Welcome to the lobby!':'Explore the forest!');}
+  if(mode==='ONLYUP'){p.set(0,0,-39);state.checkpoint={x:0,y:0,z:-39};say('Reach the summit. Checkpoints save your climb!');}
+  if(mode==='HORROR'){p.set(0,0,39);state.checkpoint={x:0,y:0,z:39};spawnMonster(true);say('RUN. The creature is following you.');}
+  if(mode==='MONSTER'){p.set(14,0,15);spawnMonster(true);say('Monster Mode: survive the hunter!');}
+ }
+ function spawnMonster(horror){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:horror?0x17121d:0x8d171f,roughness:1});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.58,12,10),mat);body.position.y=1.1;g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),mat);head.position.y=1.9;g.add(head);
+  const eyeMat=new THREE.MeshBasicMaterial({color:0xff2222});
+  for(const x of [-.16,.16]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),eyeMat);eye.position.set(x,1.98,-.36);g.add(eye);}
+  for(const x of [-.62,.62]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.8,3,6),mat);arm.position.set(x,.95,0);arm.rotation.z=x*.7;g.add(arm);}
+  g.position.set(horror?3:18,0,horror?44:18);scene.object3D.add(g);state.monster=g;state.monsterActive=true;
+ }
+ function caught(){
+  if(state.eliminated)return;state.eliminated=true;
+  $('cr-over-title').textContent='YOU GOT CAUGHT!';
+  $('cr-over-msg').textContent='The monster grabbed you! Respawn and try again.';
+  overlay.style.display='flex';state.monsterActive=false;
+  // Cartoon, non-graphic pop-apart effect: harmless colored pieces, no gore.
+  const pos=state.monster?state.monster.position.clone():rig.object3D.position.clone();
+  for(let i=0;i<8;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,0),new THREE.MeshStandardMaterial({color:['#ff4c4c','#ffc04c','#eeeeee'][i%3]}));m.position.copy(pos).add(new THREE.Vector3((Math.random()-.5),1+Math.random(),(Math.random()-.5)));scene.object3D.add(m);const start=performance.now();const tick=()=>{const t=(performance.now()-start)/900;m.position.y+=.025;m.scale.setScalar(Math.max(.01,1-t));if(t<1)requestAnimationFrame(tick);else scene.object3D.remove(m);};tick();}
+ }
+ $('cr-respawn').onclick=()=>{overlay.style.display='none';state.eliminated=false;rig.object3D.position.set(state.checkpoint.x,state.checkpoint.y,state.checkpoint.z);if(state.mode==='MONSTER'||state.mode==='HORROR')spawnMonster(state.mode==='HORROR');};
+ $('cr-shop').innerHTML=['Classic Brown','Arctic White','Neon Pink','Cyber Blue','Gold','Midnight Black','Crimson','Emerald'].map((n,i)=>'<button data-cos="'+n+'" style="border-color:'+colors[n]+'">'+n+(state.owned.includes(n)?' ✓':' · '+(i===0?0:100)+'c')+'</button>').join('');
+ $('cr-shop').addEventListener('click',e=>{const b=e.target.closest('[data-cos]');if(!b)return;const n=b.dataset.cos;if(!state.owned.includes(n)){if(state.coins<100){say('Need 100 coins. Explore and climb to earn coins.');return;}state.coins-=100;state.owned.push(n);}state.equipped=n;save();say(n+' equipped!');});
+ panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode);});
+ $('cr-checkpoint').onclick=()=>{const p=rig.object3D.position;state.checkpoint={x:p.x,y:p.y,z:p.z};say('Checkpoint saved!');};
+ $('cr-staff').onclick=()=>{const pin=prompt('Enter staff code');if(pin==='9869'){say('Staff access granted (local demo only).');const p=rig.object3D.position;p.set(-8,0,-8); }else say('Access denied.');};
+ $('cr-help').onclick=()=>say('Push off the ground and walls with your hands. Reach the glowing mode pads or use the menu.');
+ save();
+ // Touch/keyboard movement helper; original arm-push VR physics remains in its own file.
+ const forward=$('forward');let moving=false;
+ if(forward){forward.addEventListener('pointerdown',e=>{moving=true;forward.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>forward.addEventListener(ev,()=>moving=false));}
+ let keys={};addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+ // Mode pads can also be activated by walking up to them.
+ const pads=[{x:0,z:-34,mode:'ONLYUP'},{x:0,z:34,mode:'HORROR'},{x:14,z:15,mode:'MONSTER'}];
+ let lastPad=0,elapsed=0;
+ scene.addEventListener('tick',()=>{});
+ function frame(){
+  requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());elapsed+=dt;
+  const p=rig.object3D.position;
+  if(!scene.is('vr-mode')&&(moving||keys.KeyW||keys.ArrowUp)){const yaw=camera.object3D.rotation.y;p.x-=Math.sin(yaw)*dt*3.5;p.z-=Math.cos(yaw)*dt*3.5;}
+  if(!scene.is('vr-mode')&&(keys.Space)){p.y+=dt*4;}
+  // Reward loop: time spent exploring, with a cooldown.
+  if(elapsed>25){elapsed=0;addCoins(10);}
+  if(state.mode==='ONLYUP'||state.mode==='HORROR'){
+   if(p.y< -8){p.set(state.checkpoint.x,state.checkpoint.y,state.checkpoint.z);say('Fell! Back to your checkpoint.');}
+  }
+  for(const pad of pads){if(Math.hypot(p.x-pad.x,p.z-pad.z)<2.2&&performance.now()-lastPad>3500){lastPad=performance.now();setMode(pad.mode);break;}}
+  if(state.monsterActive&&state.monster&&!state.eliminated){
+   const m=state.monster.position,dx=p.x-m.x,dz=p.z-m.z,d=Math.hypot(dx,dz),speed=state.mode==='HORROR'?2.3:1.7;
+   if(d>.01){m.x+=dx/d*speed*dt;m.z+=dz/d*speed*dt;}m.lookAt(p.x,1,p.z);
+   if(d<1.15&&Math.abs(p.y-m.y)<2.8)caught();
+  }
+  // Map collectibles: glowing tokens around the forest, one-time local pickups.
+  document.querySelectorAll('[data-coin]').forEach(el=>{const q=el.object3D.position;if(!el.dataset.taken&&Math.hypot(p.x-q.x,p.z-q.z)<1.1){el.dataset.taken='1';el.setAttribute('visible','false');addCoins(25);}});
+ }
+ const clock=new THREE.Clock();frame();
+ // Drop collectible crystals at scenic locations.
+ [[-10,2,-5],[10,2,-15],[28,3,9],[-25,6,-12],[-31,9,-21],[4,5,-40],[7,9,46]].forEach((v,i)=>{const e=document.createElement('a-octahedron');e.setAttribute('position',v.join(' '));e.setAttribute('radius','.35');e.setAttribute('color','#ffe45c');e.setAttribute('emissive','#9b7a00');e.dataset.coin='1';scene.appendChild(e);});
+ // Add a cave entrance, torches, waterfall/river, snow peak, and staff door scenery.
+ const add=(tag,pos,attrs={})=>{const e=document.createElement(tag);e.setAttribute('position',pos);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));scene.appendChild(e);return e;};
+ add('a-torus','-12 2 22',{radius:2.5,'radius-tubular':.65,color:'#34373b',rotation:'90 0 0'});
+ add('a-box','-12 1 25',{width:5,height:2,depth:1,color:'#16191e'});
+ for(let z=18;z<32;z+=4){add('a-cylinder',`-15 2 ${z}`,{radius:.12,height:3,color:'#704126'});add('a-sphere',`-15 3.7 ${z}`,{radius:.25,color:'#ff9b32',emissive:'#ff4a00'});}
+ add('a-box','-3 .1 20',{width:2,height:.12,depth:22,color:'#318da3',opacity:.8});
+ add('a-box','-8 .5 -9',{width:4,height:3,depth:.5,color:'#333333'});
+ const door=add('a-box','-8 1.5 -8',{width:2,height:3,depth:.18,color:'#6b252b'});door.setAttribute('material','metalness:.4;roughness:.6');
+ const label=add('a-text','-8 2.5 -7.85',{value:'STAFF ONLY',align:'center',color:'#fff',width:4});
+ // Monster mode instructions sign.
+ add('a-text','14 3 11',{value:'MONSTER ARENA',align:'center',color:'#ffaaaa',width:6});
+ console.info('CHIMPS RUNNERS gameplay systems ready.');
+})();
